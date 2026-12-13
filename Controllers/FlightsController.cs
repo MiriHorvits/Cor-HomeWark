@@ -1,29 +1,76 @@
 using _2026_10_06.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace _2026_10_06.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class FlightsController : ControllerBase
 {
-    private readonly FlightStore _store;
-
-    public FlightsController(FlightStore store)
+    private static readonly List<Flight> Flights = new()
     {
-        _store = store;
-    }
+        new Flight
+        {
+            Id = 1,
+            Airline = "El Al",
+            FlightNumber = "LY 101",
+            Origin = "TLV",
+            Destination = "LHR",
+            DepartureTime = new DateTime(2026, 11, 15, 18, 30, 0),
+            ArrivalTime = new DateTime(2026, 11, 15, 20, 45, 0),
+            Price = 349.90m,
+            AvailableSeats = 22
+        },
+        new Flight
+        {
+            Id = 2,
+            Airline = "Turkish Airlines",
+            FlightNumber = "TK 205",
+            Origin = "TLV",
+            Destination = "IST",
+            DepartureTime = new DateTime(2026, 11, 16, 8, 15, 0),
+            ArrivalTime = new DateTime(2026, 11, 16, 10, 30, 0),
+            Price = 289.50m,
+            AvailableSeats = 18
+        },
+        new Flight
+        {
+            Id = 3,
+            Airline = "Delta",
+            FlightNumber = "DL 441",
+            Origin = "JFK",
+            Destination = "LAX",
+            DepartureTime = new DateTime(2026, 11, 20, 14, 0, 0),
+            ArrivalTime = new DateTime(2026, 11, 20, 17, 25, 0),
+            Price = 520.00m,
+            AvailableSeats = 12
+        },
+        new Flight
+        {
+            Id = 4,
+            Airline = "Air France",
+            FlightNumber = "AF 886",
+            Origin = "CDG",
+            Destination = "JFK",
+            DepartureTime = new DateTime(2026, 11, 19, 21, 10, 0),
+            ArrivalTime = new DateTime(2026, 11, 19, 23, 40, 0),
+            Price = 410.75m,
+            AvailableSeats = 9
+        }
+    };
 
     [HttpGet]
     public ActionResult<IEnumerable<Flight>> GetAllFlights()
     {
-        return Ok(_store.Flights);
+        return Ok(Flights);
     }
 
     [HttpGet("{id:int}")]
     public ActionResult<Flight> GetFlightById(int id)
     {
-        var flight = _store.FindFlight(id);
+        var flight = Flights.FirstOrDefault(f => f.Id == id);
 
         if (flight is null)
         {
@@ -33,66 +80,10 @@ public class FlightsController : ControllerBase
         return Ok(flight);
     }
 
-    [HttpGet("{id:int}/seats")]
-    public ActionResult<object> GetSeatAvailability(int id)
-    {
-        var flight = _store.FindFlight(id);
-
-        if (flight is null)
-        {
-            return NotFound($"Flight with id {id} was not found.");
-        }
-
-        return Ok(new
-        {
-            flight.Id,
-            flight.FlightNumber,
-            flight.AvailableSeats
-        });
-    }
-
-    [HttpGet("stats")]
-    public ActionResult<FlightStats> GetStats()
-    {
-        var flights = _store.Flights;
-
-        if (flights.Count == 0)
-        {
-            return Ok(new FlightStats());
-        }
-
-        var stats = new FlightStats
-        {
-            TotalFlights = flights.Count,
-            TotalAvailableSeats = flights.Sum(f => f.AvailableSeats),
-            AveragePrice = Math.Round(flights.Average(f => f.Price), 2),
-            PotentialRevenue = flights.Sum(f => f.Price * f.AvailableSeats),
-            ByDestination = flights
-                .GroupBy(f => f.Destination)
-                .Select(g => new DestinationStats
-                {
-                    Destination = g.Key,
-                    Flights = g.Count(),
-                    CheapestPrice = g.Min(f => f.Price)
-                })
-                .OrderBy(d => d.Destination)
-                .ToList()
-        };
-
-        return Ok(stats);
-    }
-
     [HttpPost("search")]
     public ActionResult<IEnumerable<Flight>> SearchFlights([FromBody] FlightSearchRequest request)
     {
-        if (request.Origin is not null
-            && request.Destination is not null
-            && request.Origin.Trim().Equals(request.Destination.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            return BadRequest("Origin and destination must be different.");
-        }
-
-        var result = _store.Flights.AsEnumerable();
+        var result = Flights.AsEnumerable();
 
         if (!string.IsNullOrWhiteSpace(request.Origin))
         {
@@ -113,6 +104,7 @@ public class FlightsController : ControllerBase
     }
 
     [HttpPost("book")]
+    [Authorize(Roles = $"{CoreRoles.Customer},{CoreRoles.Admin}")]
     public ActionResult<BookingResponse> BookFlight([FromBody] BookingRequest request)
     {
         if (request.PassengerCount <= 0)
@@ -120,12 +112,7 @@ public class FlightsController : ControllerBase
             return BadRequest("Passenger count must be at least 1.");
         }
 
-        if (string.IsNullOrWhiteSpace(request.PassengerName))
-        {
-            return BadRequest("Passenger name is required.");
-        }
-
-        var flight = _store.FindFlight(request.FlightId);
+        var flight = Flights.FirstOrDefault(f => f.Id == request.FlightId);
 
         if (flight is null)
         {
@@ -139,45 +126,20 @@ public class FlightsController : ControllerBase
 
         flight.AvailableSeats -= request.PassengerCount;
 
-        var booking = new Booking
+        var totalPrice = flight.Price * request.PassengerCount;
+
+        var booking = new BookingResponse
         {
-            BookingId = _store.NewBookingId(),
-            FlightId = flight.Id,
+            BookingId = Guid.NewGuid().ToString("N")[..8].ToUpper(),
             FlightNumber = flight.FlightNumber,
             PassengerName = request.PassengerName,
-            PassengerId = request.PassengerId,
             Origin = flight.Origin,
             Destination = flight.Destination,
             DepartureTime = flight.DepartureTime,
             PassengerCount = request.PassengerCount,
-            TotalPrice = flight.Price * request.PassengerCount
+            TotalPrice = totalPrice
         };
 
-        _store.Bookings.Add(booking);
-
-        return Ok(booking.ToResponse());
-    }
-
-    [HttpPatch("{id:int}")]
-    public ActionResult<Flight> UpdateFlight(int id, [FromBody] UpdateFlightRequest request)
-    {
-        var flight = _store.FindFlight(id);
-
-        if (flight is null)
-        {
-            return NotFound($"Flight with id {id} was not found.");
-        }
-
-        if (request.Price.HasValue)
-        {
-            flight.Price = request.Price.Value;
-        }
-
-        if (request.AvailableSeats.HasValue)
-        {
-            flight.AvailableSeats = request.AvailableSeats.Value;
-        }
-
-        return Ok(flight);
+        return Ok(booking);
     }
 }

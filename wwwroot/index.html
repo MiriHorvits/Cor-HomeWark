@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flight Core</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <section id="loginView" class="login-card">
+      <div class="brand">FC</div>
+      <h1>כניסה למערכת</h1>
+      <p class="muted">Flight &amp; User Core</p>
+      <form id="loginForm">
+        <label for="username">שם משתמש</label>
+        <input id="username" autocomplete="username" required>
+        <label for="password">סיסמה</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button class="primary" type="submit">כניסה</button>
+      </form>
+      <p id="loginError" class="error"></p>
+      <div class="demo-users">
+        <strong>משתמשי דמו:</strong>
+        <span>admin / 1234</span><span>pilot / 1234</span>
+        <span>crew / 1234</span><span>customer / 1234</span>
+      </div>
+    </section>
+
+    <section id="dashboardView" class="dashboard" hidden>
+      <aside>
+        <div class="brand">FC</div>
+        <div id="userBadge" class="user-badge"></div>
+        <nav>
+          <button class="nav-button active" data-view="flightsView">טיסות</button>
+          <button class="nav-button" data-view="usersView" data-admin-only>משתמשים</button>
+        </nav>
+        <button id="logoutButton" class="ghost">יציאה</button>
+      </aside>
+      <div class="content">
+        <header><div><p class="eyebrow">מערכת טיסות</p><h1 id="pageTitle">טיסות</h1></div></header>
+        <section id="flightsView" class="view">
+          <div class="toolbar"><input id="flightSearch" type="search" placeholder="חיפוש טיסה או יעד"></div>
+          <div id="flightGrid" class="card-grid"></div>
+        </section>
+        <section id="usersView" class="view" hidden>
+          <div class="toolbar">
+            <input id="userSearch" type="search" placeholder="חיפוש משתמש">
+            <button id="addUserButton" class="primary">הוספת משתמש</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>שם משתמש</th><th>שם לתצוגה</th><th>תפקיד</th><th>סטטוס</th><th></th></tr></thead>
+              <tbody id="usersTable"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="userDialog">
+    <form id="userForm">
+      <h2 id="userDialogTitle">הוספת משתמש</h2>
+      <input id="userId" type="hidden">
+      <label for="editUsername">שם משתמש</label><input id="editUsername" required>
+      <label for="editDisplayName">שם לתצוגה</label><input id="editDisplayName" required>
+      <label for="editPassword">סיסמה <small id="passwordHint">(חובה בהוספה)</small></label><input id="editPassword" type="password">
+      <label for="editRole">תפקיד</label>
+      <select id="editRole">
+        <option value="Admin">Admin</option><option value="Pilot">Pilot</option>
+        <option value="Crew">Crew</option><option value="Customer">Customer</option>
+      </select>
+      <label class="check-row"><input id="editActive" type="checkbox" checked> משתמש פעיל</label>
+      <p id="userFormError" class="error"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancelUserDialog" class="ghost">ביטול</button>
+        <button type="submit" class="primary">שמירה</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
